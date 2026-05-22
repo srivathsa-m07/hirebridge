@@ -1,0 +1,15 @@
+export const SKILL_DB: string[] = [
+  'c', 'c++', 'c#',
+  'java', 'python', 'javascript', 'typescript',
+  'html', 'css', 'sql',
+  'react', 'angular', 'vue', 'next.js',
+  'node', 'node.js', 'express',
+  'mongodb', 'mysql', 'postgresql',
+  'pandas', 'numpy', 'matplotlib',
+  'power bi', 'tableau',
+  'flutter', 'figma', 'github', 'git',
+  'excel', 'jupyter', 'canva',
+  'docker', 'aws', 'linux', 'kubernetes',
+  'redux', 'graphql', 'rest', 'api',
+  'tailwind', 'dsa', 'oops',
+];

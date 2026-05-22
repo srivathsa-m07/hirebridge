@@ -1,11 +1,35 @@
 import { create } from 'zustand';
+import { API } from '@/api/axios';
+import { getApiPayload } from '@/utils/apiPayload';
+
+export interface ResumeAnalysis {
+  professionalSummary?: string;
+  strengths?: string[];
+  weaknesses?: string[];
+  missingSkills?: string[];
+  improvementSuggestions?: string[];
+  recommendedLearningFocus?: string[];
+}
+
+export interface JobMatchInsights {
+  compatibilityPercent?: number;
+  matchedSkills?: string[];
+  missingSkills?: string[];
+  recruiterInsights?: string;
+  candidateStrengths?: string[];
+  aiSummary?: string;
+}
 
 export interface User {
   id: string;
   name: string;
   email: string;
-  role: 'student' | 'recruiter';
+  role: string;
+  cgpa?: number;
+  skills?: string[];
+  profileScore?: number;
   avatar?: string;
+  resumeAnalysis?: ResumeAnalysis | null;
 }
 
 export interface Job {
@@ -17,9 +41,14 @@ export interface Job {
   salary: string;
   description: string;
   requirements: string[];
+  rounds: { title: string; description: string; maxScore: number }[];
+  deadline: string;
+  minCGPA: number;
+  positions: number;
   posted: string;
   applicants: number;
   status: 'active' | 'closed';
+  pipelineCompleted: boolean;
 }
 
 export interface Candidate {
@@ -33,7 +62,20 @@ export interface Candidate {
   education: string;
   status: 'inbound' | 'validated' | 'ranked';
   score?: number;
+  totalScore: number;
+  atsScore: number;
+  roundScores: { round: string; score: number }[];
+  stage: string;
+  feedback: string;
+  jobTitle: string;
+  jobId: string;
   avatar?: string;
+  jobMatchInsights?: JobMatchInsights | null;
+  resumeAnalysis?: ResumeAnalysis | null;
+  recruiterNotes?: { authorName: string; content: string; concern: boolean; createdAt?: string }[];
+  decisionHistory?: { action: string; stage: string; note: string; recruiterName: string; createdAt?: string }[];
+  resumeIntegrity?: { riskScore: number; warnings: string[]; flags: string[]; checkedAt?: string } | null;
+  collaborationComments?: { authorName: string; authorRole: string; content: string; createdAt?: string }[];
 }
 
 export interface Application {
@@ -43,51 +85,38 @@ export interface Application {
   company: string;
   status: 'applied' | 'reviewing' | 'shortlisted' | 'rejected';
   appliedDate: string;
+  atsScore?: number;
+  stage?: string;
+  jobMatchInsights?: JobMatchInsights | null;
+  improvementInsights?: ResumeAnalysis | null;
 }
 
 interface AppState {
   user: User | null;
-  jobs: Job[];
+  userLoading: boolean;
   candidates: Candidate[];
-  applications: Application[];
   selectedCandidates: string[];
   compareOpen: boolean;
   processingRound: boolean;
   setUser: (user: User | null) => void;
+  setCandidates: (candidates: Candidate[]) => void;
   toggleCandidateSelection: (id: string) => void;
   clearSelection: () => void;
   setCompareOpen: (open: boolean) => void;
   setProcessingRound: (processing: boolean) => void;
   moveCandidateStatus: (id: string, status: Candidate['status']) => void;
+  rehydrate: () => Promise<void>;
 }
 
 export const useStore = create<AppState>((set) => ({
-  user: { id: '1', name: 'Alex Morgan', email: 'alex@hirebridge.io', role: 'recruiter' },
-  jobs: [
-    { id: '1', title: 'Senior Frontend Engineer', company: 'HireBridge', location: 'San Francisco, CA', type: 'Full-time', salary: '$150k - $200k', description: 'Build next-gen ATS interfaces with React and TypeScript.', requirements: ['React', 'TypeScript', 'Tailwind CSS', '5+ years'], posted: '2 days ago', applicants: 48, status: 'active' },
-    { id: '2', title: 'ML Engineer', company: 'HireBridge', location: 'Remote', type: 'Full-time', salary: '$160k - $220k', description: 'Develop ML models for candidate ranking and matching.', requirements: ['Python', 'TensorFlow', 'NLP', '3+ years'], posted: '5 days ago', applicants: 32, status: 'active' },
-    { id: '3', title: 'Backend Developer', company: 'HireBridge', location: 'New York, NY', type: 'Full-time', salary: '$130k - $180k', description: 'Design scalable APIs for the ATS platform.', requirements: ['Node.js', 'MongoDB', 'REST APIs', '4+ years'], posted: '1 week ago', applicants: 56, status: 'active' },
-    { id: '4', title: 'UX Designer', company: 'HireBridge', location: 'Austin, TX', type: 'Contract', salary: '$80/hr', description: 'Create intuitive hiring workflows.', requirements: ['Figma', 'User Research', 'Design Systems'], posted: '3 days ago', applicants: 21, status: 'active' },
-  ],
-  candidates: [
-    { id: '1', name: 'Priya Sharma', email: 'priya@email.com', cgpa: 9.2, skills: ['React', 'TypeScript', 'Node.js', 'MongoDB'], projects: [{ name: 'E-Commerce Platform', description: 'Full-stack marketplace with payment integration', tech: ['React', 'Node.js', 'Stripe'] }, { name: 'Chat Application', description: 'Real-time messaging with WebSockets', tech: ['Socket.io', 'Express', 'Redis'] }], experience: '2 years', education: 'B.Tech CS - IIT Delhi', status: 'inbound', score: 92 },
-    { id: '2', name: 'Rahul Verma', email: 'rahul@email.com', cgpa: 8.7, skills: ['Python', 'TensorFlow', 'AWS', 'Docker'], projects: [{ name: 'Sentiment Analyzer', description: 'NLP model for social media analysis', tech: ['Python', 'BERT', 'Flask'] }], experience: '3 years', education: 'M.Tech AI - IIT Bombay', status: 'inbound', score: 87 },
-    { id: '3', name: 'Ananya Patel', email: 'ananya@email.com', cgpa: 9.5, skills: ['Java', 'Spring Boot', 'Kubernetes', 'PostgreSQL'], projects: [{ name: 'Microservices Platform', description: 'Distributed system with service mesh', tech: ['Java', 'K8s', 'Istio'] }, { name: 'CI/CD Pipeline', description: 'Automated deployment framework', tech: ['Jenkins', 'Docker', 'Terraform'] }], experience: '4 years', education: 'B.Tech CS - NIT Trichy', status: 'validated', score: 95 },
-    { id: '4', name: 'Vikram Singh', email: 'vikram@email.com', cgpa: 8.3, skills: ['React', 'Next.js', 'GraphQL', 'Tailwind'], projects: [{ name: 'Dashboard Builder', description: 'Drag-and-drop analytics dashboard', tech: ['React', 'D3.js', 'GraphQL'] }], experience: '1 year', education: 'B.Tech IT - BITS Pilani', status: 'inbound', score: 83 },
-    { id: '5', name: 'Sneha Gupta', email: 'sneha@email.com', cgpa: 9.0, skills: ['Flutter', 'Dart', 'Firebase', 'REST APIs'], projects: [{ name: 'Health Tracker', description: 'Cross-platform health monitoring app', tech: ['Flutter', 'Firebase', 'ML Kit'] }], experience: '2 years', education: 'B.Tech CS - VIT', status: 'validated', score: 90 },
-    { id: '6', name: 'Arjun Reddy', email: 'arjun@email.com', cgpa: 9.8, skills: ['C++', 'Python', 'ML', 'System Design'], projects: [{ name: 'Compiler Design', description: 'Custom programming language compiler', tech: ['C++', 'LLVM'] }, { name: 'Recommendation Engine', description: 'Collaborative filtering system', tech: ['Python', 'Spark', 'Redis'] }], experience: '5 years', education: 'M.Tech CS - IISc Bangalore', status: 'ranked', score: 98 },
-    { id: '7', name: 'Meera Krishnan', email: 'meera@email.com', cgpa: 8.9, skills: ['Vue.js', 'Python', 'Django', 'PostgreSQL'], projects: [{ name: 'LMS Platform', description: 'Learning management system for universities', tech: ['Vue.js', 'Django', 'Celery'] }], experience: '3 years', education: 'B.Tech CS - Anna University', status: 'ranked', score: 89 },
-    { id: '8', name: 'Karthik Nair', email: 'karthik@email.com', cgpa: 8.5, skills: ['Go', 'Rust', 'Distributed Systems', 'gRPC'], projects: [{ name: 'Message Queue', description: 'High-throughput distributed message broker', tech: ['Go', 'Raft', 'Protocol Buffers'] }], experience: '4 years', education: 'M.Tech CS - IIT Madras', status: 'validated', score: 85 },
-  ],
-  applications: [
-    { id: '1', jobId: '1', jobTitle: 'Senior Frontend Engineer', company: 'HireBridge', status: 'reviewing', appliedDate: '2026-03-25' },
-    { id: '2', jobId: '2', jobTitle: 'ML Engineer', company: 'HireBridge', status: 'applied', appliedDate: '2026-03-28' },
-    { id: '3', jobId: '4', jobTitle: 'UX Designer', company: 'HireBridge', status: 'shortlisted', appliedDate: '2026-03-20' },
-  ],
+  user: null,
+  userLoading: true,
+  candidates: [],
   selectedCandidates: [],
   compareOpen: false,
   processingRound: false,
   setUser: (user) => set({ user }),
+  setCandidates: (candidates) => set({ candidates }),
   toggleCandidateSelection: (id) => set((state) => ({
     selectedCandidates: state.selectedCandidates.includes(id)
       ? state.selectedCandidates.filter((c) => c !== id)
@@ -99,4 +128,37 @@ export const useStore = create<AppState>((set) => ({
   moveCandidateStatus: (id, status) => set((state) => ({
     candidates: state.candidates.map((c) => c.id === id ? { ...c, status } : c),
   })),
+  rehydrate: async () => {
+    const token = localStorage.getItem('token');
+    if (!token) { set({ userLoading: false }); return; }
+    try {
+      const res = await API.get('/auth/me');
+      const data = getApiPayload<{
+        _id: string;
+        name: string;
+        email: string;
+        role: string;
+        cgpa?: number;
+        skills?: string[];
+        profileScore?: number;
+        resumeAnalysis?: ResumeAnalysis | null;
+      }>(res);
+      set({
+        user: {
+          id: data._id,
+          name: data.name,
+          email: data.email,
+          role: data.role,
+          cgpa: data.cgpa ?? 0,
+          skills: data.skills ?? [],
+          profileScore: data.profileScore ?? 0,
+          resumeAnalysis: data.resumeAnalysis ?? null,
+        },
+        userLoading: false,
+      });
+    } catch {
+      localStorage.removeItem('token');
+      set({ user: null, userLoading: false });
+    }
+  },
 }));
